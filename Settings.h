@@ -4,7 +4,7 @@
 #include <QMap>
 #include <QVector>
 
-#define EASYGO_VERSION "2.0.1"
+#define EASYGO_VERSION "2.0.2"
 
 struct PluginConfig{
     QString id;
