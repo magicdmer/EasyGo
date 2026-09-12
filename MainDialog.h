@@ -56,6 +56,7 @@ public slots:
     void sltIconExtracted(int itemIndex, QPixmap icon);
     void sltTrayActived(QSystemTrayIcon::ActivationReason reason);
     void sltLineEditClick();
+    void sltRemoveInputContext();
     void sltMediaStatusChanged(QMediaPlayer::MediaStatus status);
     void sltCheckUpdate();
 
@@ -86,6 +87,8 @@ private:
     void animateResize(int targetHeight, QWidget* targetWidget = nullptr);
     void hideResultUI();
     void resetInputState();
+    void enterDropSecondaryInput(ResultItem *item);
+    void exitDropSecondaryInput();
     void createTextEditMenu();
     void copyImageFromTextEdit();
     void updateIconColors(const QColor& textColor);

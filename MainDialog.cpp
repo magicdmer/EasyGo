@@ -15,6 +15,7 @@
 #include <QDropEvent>
 #include <QMimeData>
 #include <QFileInfo>
+#include <QFileIconProvider>
 #include <QUrl>
 #include <QTime>
 #include <QJsonDocument>
@@ -132,6 +133,7 @@ MainDialog::MainDialog(QWidget *parent) :
 
     connect(m_lineEdit,SIGNAL(textChanged(QString)),this,SLOT(sltTextChanged(QString)));
     connect(m_lineEdit,SIGNAL(clicked()),this,SLOT(sltLineEditClick()));
+    connect(m_lineEdit,SIGNAL(sigInputContextRemove()),this,SLOT(sltRemoveInputContext()));
 
 
     //进度条
@@ -287,6 +289,48 @@ void MainDialog::resetInputState()
     m_inputState.isSecondary = false;
     m_inputState.additionalData.clear();
     m_inputState.additionalQuery = Query();
+    m_lineEdit->setReadOnly(false);
+    m_lineEdit->setPlaceholderText(QString());
+    m_lineEdit->clearInputContext();
+}
+
+void MainDialog::enterDropSecondaryInput(ResultItem *item)
+{
+    if (!item || item->m_result.id.isEmpty())
+    {
+        return;
+    }
+
+    m_inputState.isSecondary = true;
+    m_inputState.additionalData = item->m_uuid;
+    m_typingTimer->stop();
+    m_filterText.clear();
+    m_lineEdit->setInputContextSecondary(true);
+    m_lineEdit->setReadOnly(false);
+    m_lineEdit->blockSignals(true);
+    m_lineEdit->clear();
+    m_lineEdit->blockSignals(false);
+    m_lineEdit->setFocus(Qt::TabFocusReason);
+    m_lineEdit->setCursorPosition(0);
+}
+
+void MainDialog::exitDropSecondaryInput()
+{
+    if (m_inputState.primaryMode != DropInput || !m_inputState.isSecondary)
+    {
+        return;
+    }
+
+    m_inputState.isSecondary = false;
+    m_inputState.additionalData.clear();
+    m_typingTimer->stop();
+    m_filterText.clear();
+    m_lineEdit->setInputContextSecondary(false);
+    m_lineEdit->setReadOnly(true);
+    m_lineEdit->blockSignals(true);
+    m_lineEdit->clear();
+    m_lineEdit->blockSignals(false);
+    sltTextChanged(QString());
 }
 
 void MainDialog::sltTrayActived(QSystemTrayIcon::ActivationReason reason)
@@ -307,14 +351,15 @@ void MainDialog::sltCheckAtivate()
 
 void MainDialog::sltFilterEntries()
 {
-    if (m_lineEdit->text().isEmpty())
+    bool isDropInput = m_inputState.primaryMode == DropInput;
+    if (m_lineEdit->text().isEmpty() && !isDropInput)
     {
         resetInputState();
         return;
     }
 
     //全部是空格
-    if (m_filterText.count(" ") == m_filterText.size())
+    if (m_filterText.count(" ") == m_filterText.size() && !isDropInput)
     {
         resetInputState();
         return;
@@ -331,9 +376,11 @@ void MainDialog::sltFilterEntries()
         {
             query.rawQuery = m_filterText;
             query.keyword = m_inputState.additionalQuery.keyword;
-            split = m_filterText.split(m_lineEdit->separatorText());
-            query.parameter = QString("%1 %2").arg(m_inputState.additionalQuery.parameter).
-                    arg(split[1]);
+            query.parameter = m_inputState.additionalQuery.parameter;
+            if (!m_filterText.trimmed().isEmpty())
+            {
+                query.parameter += QString(" %1").arg(m_filterText.trimmed());
+            }
             plugin = GetPluginMananger()->getPlugin(m_inputState.additionalData);
             if (!plugin) return;
         }
@@ -447,7 +494,8 @@ void MainDialog::sltTextChanged(const QString &inputStr)
         stopMusic();
     }
 
-    if (m_lineEdit->text().isEmpty())
+    bool isDropInput = m_inputState.primaryMode == DropInput;
+    if (m_lineEdit->text().isEmpty() && !isDropInput)
     {
         m_task->stop();
         resetInputState();
@@ -458,17 +506,13 @@ void MainDialog::sltTextChanged(const QString &inputStr)
 
     if (m_inputState.primaryMode == DropInput)
     {
-        QFileInfo info(m_inputState.additionalQuery.parameter);
-        if (!m_lineEdit->text().contains(m_lineEdit->separatorText()))
+        if (!m_inputState.isSecondary)
         {
-            m_inputState.isSecondary = false;
             m_inputState.additionalData.clear();
-        }
-
-        if (!m_lineEdit->text().contains(info.fileName()))
-        {
-            m_inputState.primaryMode = NormalInput;
-            m_inputState.additionalQuery = Query();
+            if (!inputStr.isEmpty())
+            {
+                resetInputState();
+            }
         }
     }
     else if (m_inputState.primaryMode == NormalInput)
@@ -673,6 +717,7 @@ void MainDialog::sltResultReady(QVariant rInfo)
     m_listWidget->show();
 
     this->activateWindow();
+
 }
 
 void MainDialog::sltResultError()
@@ -1144,6 +1189,11 @@ void MainDialog::sltLeftOpr()
 
 void MainDialog::sltRightOpr()
 {
+    if (m_inputState.primaryMode == DropInput)
+    {
+        return;
+    }
+
     ResultItem* itemWidget = m_listWidget->getCurrentItem();
     if (!itemWidget)
     {
@@ -1199,6 +1249,23 @@ void MainDialog::sltLineEditClick()
     {
         m_listWidget->setCurrentRow(-1);
     }
+}
+
+void MainDialog::sltRemoveInputContext()
+{
+    if (m_inputState.primaryMode != DropInput)
+    {
+        return;
+    }
+
+    m_task->stop();
+    m_lineEdit->blockSignals(true);
+    m_lineEdit->clear();
+    m_lineEdit->blockSignals(false);
+    resetInputState();
+    animateResize(m_initHeight);
+    hideResultUI();
+    m_lineEdit->setFocus();
 }
 
 void MainDialog::mousePressEvent(QMouseEvent *event)
@@ -1268,12 +1335,10 @@ bool MainDialog::eventFilter(QObject *obj, QEvent *event)
                 if (item && m_inputState.primaryMode != MenuInput)
                 {
                     if (m_inputState.primaryMode == DropInput &&
-                        !m_lineEdit->text().contains(m_lineEdit->separatorText()) &&
+                        !m_inputState.isSecondary &&
                         !item->m_result.id.isEmpty())
                     {
-                        m_inputState.isSecondary = true;
-                        m_inputState.additionalData = item->m_uuid;
-                        m_lineEdit->setText(m_lineEdit->text() + m_lineEdit->separatorText());
+                        enterDropSecondaryInput(item);
                     }
                     else
                     {
@@ -1296,6 +1361,21 @@ bool MainDialog::eventFilter(QObject *obj, QEvent *event)
                 pauseMusic();
             }
 
+            handled = true;
+        }
+        else if (me->key() == Qt::Key_Backspace &&
+                 m_inputState.primaryMode == DropInput &&
+                 m_lineEdit->hasFocus() &&
+                 m_lineEdit->text().isEmpty())
+        {
+            if (m_inputState.isSecondary)
+            {
+                exitDropSecondaryInput();
+            }
+            else
+            {
+                sltRemoveInputContext();
+            }
             handled = true;
         }
         else if (me->key() == Qt::Key_Escape)
@@ -1691,6 +1771,7 @@ void MainDialog::dropEvent(QDropEvent *event)
     QString fileType = info.suffix();
     if (fileType.compare("plugin",Qt::CaseInsensitive) == 0)
     {
+        resetInputState();
         m_lineEdit->blockSignals(true);
         m_lineEdit->setText(info.fileName());
         m_lineEdit->blockSignals(false);
@@ -1712,6 +1793,8 @@ void MainDialog::dropEvent(QDropEvent *event)
     else
     {
         m_inputState.primaryMode = DropInput;
+        m_inputState.isSecondary = false;
+        m_inputState.additionalData.clear();
 
         if (info.isDir())
         {
@@ -1724,7 +1807,23 @@ void MainDialog::dropEvent(QDropEvent *event)
 
         m_inputState.additionalQuery.parameter = nativeFilePath;
 
-        m_lineEdit->setText(info.fileName());
+        QFileIconProvider iconProvider;
+        QString displayName = info.fileName();
+        if (displayName.isEmpty())
+        {
+            displayName = QDir::toNativeSeparators(info.absoluteFilePath());
+        }
+
+        m_lineEdit->setInputContext(displayName,
+                                    QDir::toNativeSeparators(info.absoluteFilePath()),
+                                    iconProvider.icon(info));
+        m_lineEdit->setInputContextSecondary(false);
+        m_lineEdit->setReadOnly(true);
+        m_lineEdit->blockSignals(true);
+        m_lineEdit->clear();
+        m_lineEdit->blockSignals(false);
+        sltTextChanged(QString());
+        m_lineEdit->setFocus();
     }
 }
 
