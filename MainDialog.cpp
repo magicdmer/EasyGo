@@ -126,6 +126,7 @@ MainDialog::MainDialog(QWidget *parent) :
 
     //输入框
     m_lineEdit = new MyLineEdit(this);
+    m_lineEdit->setAcceptDrops(false);
     m_lineEdit->setGeometry(5,5,m_width - 10, 60);
     m_lineEdit->setFrame(false);
     m_lineEdit->setContextMenuPolicy(Qt::NoContextMenu);
@@ -1755,15 +1756,27 @@ void MainDialog::paintEvent(QPaintEvent* event)
 
 void MainDialog::dragEnterEvent(QDragEnterEvent *event)
 {
-    if (m_lineEdit->text().isEmpty())
+    const QList<QUrl> urls = event->mimeData()->urls();
+    if (m_lineEdit->text().isEmpty() && !urls.isEmpty() && urls.first().isLocalFile())
     {
         event->acceptProposedAction();
+    }
+    else
+    {
+        event->ignore();
     }
 }
 
 void MainDialog::dropEvent(QDropEvent *event)
 {
-    QString filePath = event->mimeData()->urls().first().toString();
+    const QList<QUrl> urls = event->mimeData()->urls();
+    if (urls.isEmpty() || !urls.first().isLocalFile())
+    {
+        event->ignore();
+        return;
+    }
+
+    QString filePath = urls.first().toString();
     QUrl url(filePath);
     QString nativeFilePath = url.toLocalFile();
     QFileInfo info(nativeFilePath);
