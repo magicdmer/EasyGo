@@ -118,9 +118,9 @@ MainPluginDialog::MainPluginDialog(Plugin* plugin, QWidget *parent) :
 
     m_task = m_taskManager.getIdleTask();
 
-    connect(m_task,SIGNAL(resultReady(QVariant)),this,SLOT(sltResultReady(QVariant)));
-    connect(m_task,SIGNAL(resultError()),this,SLOT(sltResultError()));
-    connect(m_task,SIGNAL(cancel()),this,SLOT(sltCancelOpr()));
+    connect(m_task,SIGNAL(resultReady(QVariant)),this,SLOT(sltResultReady(QVariant)),Qt::UniqueConnection);
+    connect(m_task,SIGNAL(resultError()),this,SLOT(sltResultError()),Qt::UniqueConnection);
+    connect(m_task,SIGNAL(cancel()),this,SLOT(sltCancelOpr()),Qt::UniqueConnection);
     m_task->m_id = m_taskId;
 
     m_typingTimer = new QTimer( this );
@@ -244,9 +244,9 @@ void MainPluginDialog::sltFilterEntries()
     if (m_task->isRunning())
     {
         m_task = m_taskManager.getIdleTask();
-        connect(m_task,SIGNAL(resultReady(QVariant)),this,SLOT(sltResultReady(QVariant)));
-        connect(m_task,SIGNAL(resultError()),this,SLOT(sltResultError()));
-        connect(m_task,SIGNAL(cancel()),this,SLOT(sltCancelOpr()));
+        connect(m_task,SIGNAL(resultReady(QVariant)),this,SLOT(sltResultReady(QVariant)),Qt::UniqueConnection);
+        connect(m_task,SIGNAL(resultError()),this,SLOT(sltResultError()),Qt::UniqueConnection);
+        connect(m_task,SIGNAL(cancel()),this,SLOT(sltCancelOpr()),Qt::UniqueConnection);
         m_task->m_id = ++m_taskId;
     }
 
