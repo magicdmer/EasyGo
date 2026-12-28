@@ -24,6 +24,7 @@ bool HttpDownload(QString& url , QString& dst, bool autoproxy);
 int CompareVersion(QString& s1, QString& s2);
 QStringList SplitContent(QString& content);
 QPixmap ConvertColor(QPixmap& pixmap, QColor color);
+QString getEpmRepoUrl(const QString &path);
 bool CheckUpdate(QString& version);
 QByteArray ReadZipEntry(const QString& zipPath, const QString& entryName);
 bool ExtractZip(const QString& zipPath, const QString& dstPath);

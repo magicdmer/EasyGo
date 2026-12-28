@@ -633,14 +633,20 @@ QPixmap ConvertColor(QPixmap& pixmap, QColor color)
     return new_image;
 }
 
-bool CheckUpdate(QString& version)
+QString getEpmRepoUrl(const QString &path)
 {
-    QString repoUrl = "https://ghfast.top/https://raw.githubusercontent.com/magicdmer/EasyGoPlugin/main/repo.json";
-    if (!GetSettings()->m_repo_url.isEmpty())
+    const auto *settings = GetSettings();
+    if (!settings->m_repo_url.isEmpty())
     {
-        repoUrl = QString("%1/repo.json").arg(GetSettings()->m_repo_url);
+        return settings->m_repo_url + "/" + path;
     }
 
+    return QString("https://git.magicdmer.com/magicdmer/EasyGoPlugin/raw/branch/main/%1").arg(path);
+}
+
+bool CheckUpdate(QString& version)
+{
+    QString repoUrl = getEpmRepoUrl("repo.json");
     QString jsonData = HttpGet(repoUrl);
     if (jsonData.isEmpty())
     {
