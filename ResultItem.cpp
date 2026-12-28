@@ -5,6 +5,10 @@
 #include "ThemeSetting.h"
 #include "HelperFunc.h"
 
+#if defined(_MSC_VER) && (_MSC_VER >= 1600)
+# pragma execution_character_set("utf-8")
+#endif
+
 ResultItem::ResultItem(QWidget *parent,Result* result) :
     QWidget(parent),
     m_result(*result),
@@ -66,7 +70,11 @@ void ResultItem::setTheme(QColor mainColorForImage)
 
     ui->labelTitle->setFont(GetUiFont(theme->title_font_size, QFont::Bold));
     ui->labelSubTitle->setFont(GetUiFont(theme->subtitle_font_size, QFont::Normal));
-    m_statusLabel->setFont(ui->labelSubTitle->font());
+    QFont statusFont = ui->labelSubTitle->font();
+#ifdef Q_OS_WIN
+    statusFont.setWeight(QFont::DemiBold);
+#endif
+    m_statusLabel->setFont(statusFont);
     m_darkTheme = GetThemeSetting()->isDarkTheme(mainColorForImage);
     updateStatus();
 }
@@ -86,13 +94,13 @@ void ResultItem::updateStatus()
     {
         if (m_result.extraData == "installed")
         {
-            text = tr("✓ 已安装");
+            text = tr("已安装");
             color = QColor(m_darkTheme ? "#82dfbd" : "#147957");
         }
         else if (m_result.extraData == "update-available")
         {
-            text = tr("↑ 有更新");
-            color = QColor(m_darkTheme ? "#a8ccff" : "#195fae");
+            text = tr("有更新");
+            color = QColor(m_darkTheme ? "#ffbd80" : "#974807");
         }
         else if (m_result.extraData == "not-installed")
         {
@@ -119,7 +127,10 @@ void ResultItem::layoutStatus()
     if (!m_statusLabel->text().isEmpty())
     {
         const QFontMetrics metrics(m_statusLabel->font());
-        const int badgeWidth = metrics.boundingRect(m_statusLabel->text()).width() + 20;
+        const int badgeWidth = qMax(
+            qMax(metrics.boundingRect(tr("已安装")).width(),
+                 metrics.boundingRect(tr("有更新")).width()),
+            metrics.boundingRect(tr("未安装")).width()) + 20;
         const int badgeHeight = qMax(22, metrics.height() + 6);
         const int badgeX = qMax(0, width() - badgeWidth - 12);
         m_statusLabel->setGeometry(badgeX, (height() - badgeHeight) / 2, badgeWidth, badgeHeight);
