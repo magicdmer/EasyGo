@@ -8,9 +8,14 @@
 ResultItem::ResultItem(QWidget *parent,Result* result) :
     QWidget(parent),
     m_result(*result),
+    m_statusLabel(new QLabel(this)),
     ui(new Ui::ResultItem)
 {
     ui->setupUi(this);
+    m_statusLabel->setAlignment(Qt::AlignCenter);
+    m_statusLabel->setTextFormat(Qt::PlainText);
+    m_statusLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_statusLabel->hide();
 
 	int primary = QApplication::desktop()->primaryScreen();
 	int iwidth = QApplication::desktop()->screen(primary)->width();
@@ -18,10 +23,7 @@ ResultItem::ResultItem(QWidget *parent,Result* result) :
 
     setTheme();
 
-    ui->labelTitle->setText(m_result.title);
-    ui->labelSubTitle->setText(m_result.subTitle);
-
-    m_uuid = m_result.id;
+    update();
 }
 
 ResultItem::~ResultItem()
@@ -41,6 +43,7 @@ void ResultItem::update()
     ui->labelSubTitle->setText(m_result.subTitle);
 
     m_uuid = m_result.id;
+    updateStatus();
 }
 
 void ResultItem::setTheme(QColor mainColorForImage)
@@ -63,4 +66,71 @@ void ResultItem::setTheme(QColor mainColorForImage)
 
     ui->labelTitle->setFont(GetUiFont(theme->title_font_size, QFont::Bold));
     ui->labelSubTitle->setFont(GetUiFont(theme->subtitle_font_size, QFont::Normal));
+    m_statusLabel->setFont(ui->labelSubTitle->font());
+    m_darkTheme = GetThemeSetting()->isDarkTheme(mainColorForImage);
+    updateStatus();
+}
+
+void ResultItem::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    layoutStatus();
+}
+
+void ResultItem::updateStatus()
+{
+    // EPM uses its own ExtraData values so the public Result layout stays unchanged.
+    QString text;
+    QColor color;
+    if (m_result.id == EPM_PLUGIN_ID && m_result.action.funcName == "installPlugin")
+    {
+        if (m_result.extraData == "installed")
+        {
+            text = tr("✓ 已安装");
+            color = QColor(m_darkTheme ? "#82dfbd" : "#147957");
+        }
+        else if (m_result.extraData == "update-available")
+        {
+            text = tr("↑ 有更新");
+            color = QColor(m_darkTheme ? "#a8ccff" : "#195fae");
+        }
+        else if (m_result.extraData == "not-installed")
+        {
+            text = tr("未安装");
+            color = QColor(m_darkTheme ? "#ccd2d9" : "#555f6a");
+        }
+    }
+
+    m_statusLabel->setText(text);
+    if (!text.isEmpty())
+    {
+        m_statusLabel->setStyleSheet(QString(
+            "color: %1; background-color: rgba(%2,%3,%4,24); "
+            "border: 1px solid rgba(%2,%3,%4,85); border-radius: 10px;")
+            .arg(color.name()).arg(color.red()).arg(color.green()).arg(color.blue()));
+    }
+    m_statusLabel->setVisible(!text.isEmpty());
+    layoutStatus();
+}
+
+void ResultItem::layoutStatus()
+{
+    int textWidth = 891;
+    if (!m_statusLabel->text().isEmpty())
+    {
+        const QFontMetrics metrics(m_statusLabel->font());
+        const int badgeWidth = metrics.boundingRect(m_statusLabel->text()).width() + 20;
+        const int badgeHeight = qMax(22, metrics.height() + 6);
+        const int badgeX = qMax(0, width() - badgeWidth - 12);
+        m_statusLabel->setGeometry(badgeX, (height() - badgeHeight) / 2, badgeWidth, badgeHeight);
+        textWidth = qMax(0, badgeX - ui->labelTitle->x() - 10);
+    }
+
+    ui->labelTitle->resize(textWidth, ui->labelTitle->height());
+    ui->labelSubTitle->resize(textWidth, ui->labelSubTitle->height());
+    if (!m_statusLabel->text().isEmpty())
+    {
+        ui->labelTitle->setText(ui->labelTitle->fontMetrics().elidedText(m_result.title, Qt::ElideRight, textWidth));
+        ui->labelSubTitle->setText(ui->labelSubTitle->fontMetrics().elidedText(m_result.subTitle, Qt::ElideRight, textWidth));
+    }
 }

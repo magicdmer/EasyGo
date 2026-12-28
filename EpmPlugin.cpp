@@ -78,7 +78,7 @@ bool EpmPlugin::query(Query query,QVector<Result>& vecResult)
         strQuery = paraList[0];
     }
 
-    if (strQuery == "list")
+    if (strQuery == "list" || strQuery == "uninstall")
     {
         Settings* setting = GetSettings();
         for (int i = 0; i < setting->m_pluginConfig.size(); i++)
@@ -94,7 +94,7 @@ bool EpmPlugin::query(Query query,QVector<Result>& vecResult)
             {
                 QString para = paraList[1];
                 if (!info->m_info.name.startsWith(para,Qt::CaseInsensitive) &&
-                    !info->m_info.keyword[0].startsWith(para,Qt::CaseInsensitive))
+                    !info->m_info.keyword.value(0).startsWith(para,Qt::CaseInsensitive))
                 {
                     continue;
                 }
@@ -102,27 +102,38 @@ bool EpmPlugin::query(Query query,QVector<Result>& vecResult)
 
             Result result;
             result.id = EPM_PLUGIN_ID;
-            if (info->m_info.keyword[0].isEmpty())
+            const QString defaultKeyword = info->m_info.keyword.value(0);
+            const QString configuredKeyword = cfg.keyword.value(0);
+            const QString keyword = configuredKeyword.isEmpty() ? defaultKeyword : configuredKeyword;
+            QStringList details;
+            if (!info->m_info.author.isEmpty())
             {
-                result.title = info->m_info.name + " - " +
-                               info->m_info.author + " | " + info->m_info.acceptType;
+                details.append(tr("作者：%1").arg(info->m_info.author));
             }
-            else
+            if (!info->m_info.description.isEmpty())
             {
-                QString keyword = cfg.keyword[0];
-                if (keyword.isEmpty())
-                {
-                    keyword = info->m_info.keyword[0];
-                }
+                details.append(info->m_info.description);
+            }
 
-                result.title = info->m_info.name + " - " +
-                               info->m_info.author + " | " + keyword;
-
+            result.title = info->m_info.name;
+            const QString titleSuffix = defaultKeyword.isEmpty() ? info->m_info.acceptType : keyword;
+            if (!titleSuffix.isEmpty())
+            {
+                result.title += " | " + titleSuffix;
+            }
+            result.subTitle = details.join(" | ");
+            if (strQuery == "uninstall")
+            {
+                result.action.funcName = "Ra_Uninstall";
+                result.action.parameter = info->m_guid;
+                result.action.hideWindow = false;
+            }
+            else if (!defaultKeyword.isEmpty())
+            {
                 result.action.funcName = "Ra_ChangeQuery";
                 result.action.parameter = keyword + " ";
                 result.action.hideWindow = false;
             }
-            result.subTitle = info->m_info.description;
             result.iconPath = info->m_iconPath;
             vecResult.append(result);
         }
@@ -176,25 +187,29 @@ bool EpmPlugin::query(Query query,QVector<Result>& vecResult)
                     Result result;
                     result.id = EPM_PLUGIN_ID;
                     Plugin* pPlugin = GetPluginMananger()->getPlugin(info.id);
-                    if (pPlugin)
+                    result.title = QString("%1 %2").arg(info.name, info.version);
+                    if (!pPlugin)
                     {
-                        if (CompareVersion(info.version, pPlugin->m_info.version) > 0)
-                        {
-                            result.title = QString("[有更新] %1 %2 - %3").arg(info.name).
-                                    arg(info.version).arg(info.author);
-                        }
-                        else
-                        {
-                            result.title = QString("[已安装] %1 %2 - %3").arg(info.name).
-                                    arg(info.version).arg(info.author);
-                        }
+                        result.extraData = "not-installed";
+                    }
+                    else if (CompareVersion(info.version, pPlugin->m_info.version) > 0)
+                    {
+                        result.extraData = "update-available";
                     }
                     else
                     {
-                        result.title = QString("[未安装] %1 %2 - %3").arg(info.name).
-                                arg(info.version).arg(info.author);
+                        result.extraData = "installed";
                     }
-                    result.subTitle = info.description;
+                    QStringList details;
+                    if (!info.author.isEmpty())
+                    {
+                        details.append(tr("作者：%1").arg(info.author));
+                    }
+                    if (!info.description.isEmpty())
+                    {
+                        details.append(info.description);
+                    }
+                    result.subTitle = details.join(" | ");
                     result.iconPath = m_iconPath;
                     result.action.funcName = "installPlugin";
                     result.action.parameter = d_url;
@@ -215,48 +230,6 @@ bool EpmPlugin::query(Query query,QVector<Result>& vecResult)
                 result.action.hideWindow = false;
                 vecResult.append(result);
             }
-        }
-    }
-    else if (strQuery == "uninstall")
-    {
-        Settings* setting = GetSettings();
-        for (int i = 0; i < setting->m_pluginConfig.size(); i++)
-        {
-            PluginConfig& cfg = setting->m_pluginConfig[i];
-            Plugin* info = GetPluginMananger()->getPlugin(cfg.id);
-            if (!info)
-            {
-                continue;
-            }
-
-            if (paraList.size() == 2)
-            {
-                QString para = paraList[1];
-                if (!info->m_info.name.startsWith(para,Qt::CaseInsensitive) &&
-                    !info->m_info.keyword[0].startsWith(para,Qt::CaseInsensitive))
-                {
-                    continue;
-                }
-            }
-
-            Result result;
-            result.id = EPM_PLUGIN_ID;
-            if (info->m_info.keyword[0].isEmpty())
-            {
-                result.title = info->m_info.name + " - " +
-                               info->m_info.author + " | " + info->m_info.acceptType;
-            }
-            else
-            {
-                result.title = info->m_info.name + " - " +
-                               info->m_info.author + " | " + info->m_info.keyword[0];
-            }
-            result.subTitle = info->m_info.description;
-            result.iconPath = info->m_iconPath;
-            result.action.funcName = "Ra_Uninstall";
-            result.action.parameter = info->m_guid;
-            result.action.hideWindow = false;
-            vecResult.append(result);
         }
     }
     else if (strQuery == "proxy")

@@ -4,6 +4,8 @@
 #include <QWidget>
 #include "Plugin.h"
 
+class QLabel;
+
 namespace Ui {
 class ResultItem;
 }
@@ -22,7 +24,14 @@ public:
 public:
     QString m_uuid;
     Result m_result;
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+
 private:
+    void updateStatus();
+    void layoutStatus();
+    QLabel *m_statusLabel;
+    bool m_darkTheme = false;
     Ui::ResultItem *ui;
 };
 

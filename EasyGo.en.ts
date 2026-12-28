@@ -481,7 +481,7 @@ https://github.com/magicdmer/EasyGo</translation>
     </message>
     <message>
         <location filename="ProgramPlugin.cpp" line="452"/>
-        <source>作者:%1</source>
+        <source>作者：%1</source>
         <translation>Author: %1</translation>
     </message>
 </context>

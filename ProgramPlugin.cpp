@@ -465,7 +465,7 @@ bool ProgramPlugin::getMenu(Result& result, QVector<Result>& vecMenu)
         if (plugin)
         {
             authorMenu.title = plugin->m_info.name;
-            authorMenu.subTitle = QString("作者:%1").arg(plugin->m_info.author);
+            authorMenu.subTitle = QString("作者：%1").arg(plugin->m_info.author);
             authorMenu.iconPath = plugin->m_iconPath;
         }
     }
@@ -475,7 +475,7 @@ bool ProgramPlugin::getMenu(Result& result, QVector<Result>& vecMenu)
         if (plugin)
         {
             authorMenu.title = plugin->m_info.name;
-            authorMenu.subTitle = tr("作者:%1").arg(plugin->m_info.author);
+            authorMenu.subTitle = tr("作者：%1").arg(plugin->m_info.author);
             authorMenu.iconPath = m_iconPath;
         }
     }
